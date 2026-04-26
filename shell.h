@@ -5,5 +5,6 @@
 #define MAX_TOKENS      64
 
 void shell_run(void);
+void shell_execute_line(char *line);
 
 #endif
