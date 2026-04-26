@@ -24,6 +24,18 @@ char *my_strcpy(char *dst, const char *src) {
     return origin;
 }
 
+char *my_strncpy(char *dst, const char *src, int max) {
+    int i = 0;
+    while (i < max && src[i] != '\0') {
+        dst[i] = src[i];
+        i++;
+    }
+    while (i < max) {
+        dst[i++] = '\0';
+    }
+    return dst;
+}
+
 static int is_delim(char c, const char *delim) {
     for (; *delim != '\0'; delim++) {
         if (c == *delim) return 1;
@@ -38,9 +50,7 @@ char *my_strtok(char *str, const char *delim) {
         strtok_cursor = str;
     }
 
-    if (strtok_cursor == NULL) {
-        return NULL;
-    }
+    if (strtok_cursor == NULL) return NULL;
 
     while (*strtok_cursor != '\0' && is_delim(*strtok_cursor, delim)) {
         strtok_cursor++;
