@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "memory.h"
+#include "scheduler.h"
 #include "shell.h"
 
 int main(void) {
@@ -10,6 +11,7 @@ int main(void) {
     printf("Type 'help' to list all commands.\n\n");
 
     init_memory();
+    scheduler_init();
     printf("\n");
 
     shell_run();
