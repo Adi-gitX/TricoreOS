@@ -20,4 +20,8 @@ void cmd_memdump(char **args);
 
 void cmd_calc   (char **args);
 
+void cmd_start  (char **args);
+void cmd_ps     (char **args);
+void cmd_kill   (char **args);
+
 #endif

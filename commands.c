@@ -3,6 +3,7 @@
 #include "commands.h"
 #include "string.h"
 #include "memory.h"
+#include "scheduler.h"
 #include "math.h"
 
 #define MAX_TRACKED 8
@@ -167,6 +168,47 @@ void cmd_calc(char **args) {
     printf("%d\n", result);
 }
 
+void cmd_start(char **args) {
+    int interval_ms = 5000;
+
+    if (args != NULL && args[0] != NULL) {
+        if (!is_numeric(args[0])) {
+            printf("Usage: start [interval_ms]   (default 5000)\n");
+            return;
+        }
+        interval_ms = my_atoi(args[0]);
+        if (interval_ms < 100) {
+            printf("start: interval must be >= 100 ms.\n");
+            return;
+        }
+    }
+
+    int id = scheduler_start_counter(interval_ms);
+    if (id < 0) {
+        printf("start: scheduler is full, cannot register more tasks.\n");
+        return;
+    }
+    printf("Started 'counter' as task #%d (every %d ms).\n", id, interval_ms);
+}
+
+void cmd_ps(char **args) {
+    (void)args;
+    scheduler_list();
+}
+
+void cmd_kill(char **args) {
+    if (args == NULL || args[0] == NULL || !is_numeric(args[0])) {
+        printf("Usage: kill <task-id>\n");
+        return;
+    }
+    int id = my_atoi(args[0]);
+    if (scheduler_kill(id)) {
+        printf("Killed task #%d.\n", id);
+    } else {
+        printf("kill: no task with id %d.\n", id);
+    }
+}
+
 Command command_table[] = {
     { "echo",    cmd_echo,    "Print arguments to standard output"               },
     { "help",    cmd_help,    "List all available commands"                      },
@@ -178,6 +220,10 @@ Command command_table[] = {
     { "memdump", cmd_memdump, "Print the memory pool diagnostic map"             },
 
     { "calc",    cmd_calc,    "Calculator              (calc 2 + 3 | calc sqrt 9)" },
+
+    { "start",   cmd_start,   "Start counter task      (start [interval_ms])"    },
+    { "ps",      cmd_ps,      "List running scheduler tasks"                     },
+    { "kill",    cmd_kill,    "Kill a task             (kill <id>)"              },
 };
 
 int command_count = (int)(sizeof(command_table) / sizeof(Command));
