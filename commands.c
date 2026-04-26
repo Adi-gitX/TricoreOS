@@ -3,35 +3,9 @@
 #include "commands.h"
 #include "string.h"
 #include "memory.h"
-
-static int simple_atoi(const char *s) {
-    int result = 0;
-    int sign   = 1;
-
-    while (*s == ' ' || *s == '\t') s++;
-
-    if      (*s == '-') { sign = -1; s++; }
-    else if (*s == '+') {             s++; }
-
-    while (*s >= '0' && *s <= '9') {
-        result = result * 10 + (*s - '0');
-        s++;
-    }
-    return sign * result;
-}
-
-static int is_numeric(const char *s) {
-    if (*s == '+' || *s == '-') s++;
-    if (*s == '\0') return 0;
-    while (*s != '\0') {
-        if (*s < '0' || *s > '9') return 0;
-        s++;
-    }
-    return 1;
-}
+#include "math.h"
 
 #define MAX_TRACKED 8
-
 static void *alloc_registry[MAX_TRACKED];
 static int   alloc_sizes[MAX_TRACKED];
 static int   registry_count = 0;
@@ -69,10 +43,14 @@ void cmd_help(char **args) {
     (void)args;
     printf("Available commands:\n");
     for (int i = 0; i < command_count; i++) {
-        printf("  %-10s  %s\n",
-               command_table[i].name,
-               command_table[i].description);
+        printf("  %-10s  %s\n", command_table[i].name, command_table[i].description);
     }
+}
+
+void cmd_clear(char **args) {
+    (void)args;
+    printf("\033[2J\033[H");
+    fflush(stdout);
 }
 
 void cmd_exit(char **args) {
@@ -83,57 +61,43 @@ void cmd_exit(char **args) {
 
 void cmd_alloc(char **args) {
     if (args == NULL || args[0] == NULL) {
-        printf("Usage: alloc <size>\n");
-        printf("  Example: alloc 64\n");
+        printf("Usage: alloc <size>\n  Example: alloc 64\n");
         return;
     }
     if (!is_numeric(args[0])) {
         printf("Error: '%s' is not a valid integer.\n", args[0]);
         return;
     }
-
-    int size = simple_atoi(args[0]);
-    if (size <= 0) {
-        printf("Error: size must be a positive integer (got %d).\n", size);
-        return;
-    }
+    int size = my_atoi(args[0]);
+    if (size <= 0) return;
 
     if (registry_count >= MAX_TRACKED) {
-        printf("Error: allocation limit (%d live blocks) reached. "
-               "Free some blocks first.\n", MAX_TRACKED);
+        printf("Error: allocation limit (%d live blocks) reached. Free some blocks first.\n", MAX_TRACKED);
         return;
     }
 
     void *ptr = os_alloc(size);
-    if (ptr == NULL) {
-        return;
-    }
+    if (ptr == NULL) return;
 
     int pool_offset = (int)((char *)ptr - memory_base());
     registry_add(ptr, size);
 
-    printf("Allocated %d bytes at pool offset +%d  [slot %d]\n",
-           size, pool_offset, registry_count - 1);
+    printf("Allocated %d bytes at pool offset +%d  [slot %d]\n", size, pool_offset, registry_count - 1);
 }
 
 void cmd_free(char **args) {
     if (registry_count == 0) {
-        printf("Error: no live allocations to free.\n");
+        printf("free: no tracked allocations.\n");
         return;
     }
 
     int slot = registry_count - 1;
 
     if (args != NULL && args[0] != NULL) {
-        if (!is_numeric(args[0])) {
-            printf("Error: '%s' is not a valid slot index.\n", args[0]);
-            printf("Usage: free [slot]  (omit slot to free the most-recent block)\n");
-            return;
-        }
-        slot = simple_atoi(args[0]);
+        if (!is_numeric(args[0])) return;
+        slot = my_atoi(args[0]);
         if (slot < 0 || slot >= registry_count) {
-            printf("Error: slot %d out of range. "
-                   "Valid slots: 0 – %d.\n", slot, registry_count - 1);
+            printf("free: slot %d out of range (0..%d).\n", slot, registry_count - 1);
             return;
         }
     }
@@ -145,8 +109,7 @@ void cmd_free(char **args) {
     os_free(ptr);
     registry_remove_slot(slot);
 
-    printf("Freed %d bytes at pool offset +%d  (was slot %d).\n",
-           freed_size, offset, slot);
+    printf("Freed %d bytes at pool offset +%d  (was slot %d).\n", freed_size, offset, slot);
 }
 
 void cmd_memdump(char **args) {
@@ -154,13 +117,67 @@ void cmd_memdump(char **args) {
     memory_dump();
 }
 
+void cmd_calc(char **args) {
+    if (args == NULL || args[0] == NULL) {
+        printf("Usage: calc <a> <op> <b>     ops: + - * / %% ^\n");
+        printf("       calc sqrt <n>\n");
+        return;
+    }
+
+    if (my_strcmp(args[0], "sqrt") == 0) {
+        if (args[1] == NULL || !is_numeric(args[1])) {
+            printf("calc: sqrt needs a non-negative integer.\n");
+            return;
+        }
+        printf("%d\n", my_sqrt(my_atoi(args[1])));
+        return;
+    }
+
+    if (args[1] == NULL || args[2] == NULL) {
+        printf("calc: need <a> <op> <b>.\n");
+        return;
+    }
+    if (!is_numeric(args[0]) || !is_numeric(args[2])) {
+        printf("calc: operands must be integers.\n");
+        return;
+    }
+
+    int  a  = my_atoi(args[0]);
+    int  b  = my_atoi(args[2]);
+    char op = args[1][0];
+    int  result = 0;
+
+    switch (op) {
+        case '+': result = a + b; break;
+        case '-': result = a - b; break;
+        case '*': result = a * b; break;
+        case '/':
+            if (b == 0) { printf("calc: division by zero.\n"); return; }
+            result = a / b; break;
+        case '%':
+            if (b == 0) { printf("calc: modulo by zero.\n"); return; }
+            result = a % b; break;
+        case '^':
+            if (b < 0) { printf("calc: negative exponent.\n"); return; }
+            result = my_pow(a, b); break;
+        default:
+            printf("calc: unknown operator '%s'.\n", args[1]);
+            return;
+    }
+    printf("%d\n", result);
+}
+
 Command command_table[] = {
-    { "echo",    cmd_echo,    "Print arguments to standard output"           },
-    { "help",    cmd_help,    "List all available commands"                   },
-    { "exit",    cmd_exit,    "Shut down TriCoreOS"                           },
-    { "alloc",   cmd_alloc,   "Allocate N bytes  (usage: alloc <N>)"          },
-    { "free",    cmd_free,    "Free a block      (usage: free [slot])"        },
-    { "memdump", cmd_memdump, "Print a diagnostic map of the memory pool"     },
+    { "echo",    cmd_echo,    "Print arguments to standard output"               },
+    { "help",    cmd_help,    "List all available commands"                      },
+    { "clear",   cmd_clear,   "Clear the terminal screen"                        },
+    { "exit",    cmd_exit,    "Shut down TriCoreOS"                              },
+
+    { "alloc",   cmd_alloc,   "Allocate N bytes        (alloc <N>)"              },
+    { "free",    cmd_free,    "Free a block            (free [slot])"            },
+    { "memdump", cmd_memdump, "Print the memory pool diagnostic map"             },
+
+    { "calc",    cmd_calc,    "Calculator              (calc 2 + 3 | calc sqrt 9)" },
 };
 
 int command_count = (int)(sizeof(command_table) / sizeof(Command));

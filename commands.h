@@ -12,9 +12,12 @@ extern int     command_count;
 
 void cmd_echo   (char **args);
 void cmd_help   (char **args);
+void cmd_clear  (char **args);
 void cmd_exit   (char **args);
 void cmd_alloc  (char **args);
 void cmd_free   (char **args);
 void cmd_memdump(char **args);
+
+void cmd_calc   (char **args);
 
 #endif

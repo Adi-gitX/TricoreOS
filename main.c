@@ -3,10 +3,10 @@
 #include "shell.h"
 
 int main(void) {
-    printf("╔══════════════════════════════════════╗\n");
-    printf("║      TriCoreOS  v1.0  |  Phase 1     ║\n");
-    printf("║   Shell · Commands · Memory Sim      ║\n");
-    printf("╚══════════════════════════════════════╝\n");
+    printf("╔══════════════════════════════════════════════╗\n");
+    printf("║        TriCoreOS  v2.0  |  Phase 2           ║\n");
+    printf("║   Shell · VFS · Scheduler · Memory · Math    ║\n");
+    printf("╚══════════════════════════════════════════════╝\n");
     printf("Type 'help' to list all commands.\n\n");
 
     init_memory();
